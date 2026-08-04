@@ -4,7 +4,7 @@
 
 ## 一、專案目前狀態總覽
 
-用一句話講：**骨架（資料夾、套件、規劃文件）都已經搭好了，但裡面幾乎是空的** —— 就像蓋房子先把地基跟隔間牆都砌好了，但屋子裡還沒有裝潢、沒有家具。
+用一句話講：**技術棧已打通，交易的新增/編輯/刪除（含收入/支出/轉帳三種類型、可選分類）已經是正式功能並實機驗證過**，接下來依 PRD 逐步擴展分類/標籤管理、多帳戶管理、月曆檢視等其餘 MVP 功能。
 
 具體檢查結果：
 
@@ -13,15 +13,20 @@
 | `flutter doctor` | 正常，Android 工具鏈、Chrome 都 OK |
 | 模擬器 `money_app_test` | 已建立並可正常啟動（`emulator-5554`） |
 | `pubspec.yaml` | 已加入完整技術棧套件（見下方逐一解說） |
-| `lib/` 資料夾結構 | 已依照 CLAUDE.md 規劃建好（core / data / features / shared_widgets），**但除了 `.gitkeep` 佔位檔外全是空的** |
-| `lib/main.dart` | 還是 `flutter create` 產生的預設「counter 計數器 demo」，尚未改成理財 App |
+| `lib/` 資料夾結構 | 已依照 CLAUDE.md 規劃建好（core / data / features / shared_widgets） |
+| Drift 資料表 | ✅ 六張表（Account/Category/Tag/Transaction/TransactionTag/Budget）+ `AppDatabase` 都已寫好，`build_runner` 產生程式碼成功 |
+| Repository 層 | ✅ 六張表的 Repository 全部完成：`AccountRepository`、`TransactionRepository`（含 `update()`/`delete()`，正式功能在用）+ `CategoryRepository`（正式功能在用）、`TagRepository`、`BudgetRepository`、`TransactionTagRepository`（照同一模板補齊，尚未接上 UI） |
+| Riverpod 串接 | ✅ database provider + 所有 repository provider、清單 provider（帳戶/分類/交易）都已接上，`main.dart` 用 `ProviderScope` 包住 App |
+| `lib/main.dart` | ✅ 首頁是正式的交易清單畫面（`TransactionListScreen`），不再是 counter demo 或技術驗證畫面 |
+| 交易 CRUD（Step 6 第一項） | ✅ `lib/features/transaction/` 下 `transaction_list_screen.dart`（清單）+ `transaction_form_screen.dart`（新增/編輯共用），支援收入/支出/轉帳三種類型、可選分類（含表單內快速新增分類）、可編輯/刪除既有交易 |
+| 垂直切片 + CRUD 實機驗證 | ✅ 在 `money_app_test` 模擬器上完整測過：新增帳戶「現金」→ 記一筆 → 強制關閉 App 重開資料還在 → 編輯交易（含快速新增分類「food」並套用）→ 儲存後清單正確顯示分類 → 刪除交易 → 清單回到空狀態 |
 | `docs/PRD.md` | 已寫好，內容詳細：MVP 7 大功能、與 Moze / 財務管家的功能比較表、V2 才做的項目 |
 | `docs/DATA_MODEL.md` | 已寫好：Account / Category / Tag / Transaction / TransactionTag / Budget 六張表的欄位設計 |
 | `docs/DESIGN_REFERENCE.md` | ⚠️ CLAUDE.md 有連結到這個檔案，但**檔案實際不存在**（競品分析內容目前寫在 PRD.md 裡） |
 | Android `applicationId` | ✅ 已改為 `com.cathyhsu.moneyapp`（原預設值 `com.example.money_management_app`） |
 | Release 簽章 | ⚠️ 目前用 debug 金鑰簽章（開發階段沒問題，上架前要換正式金鑰） |
-| Git | ⚠️ 專案**完全沒有任何 commit**，所有檔案都是 untracked 狀態 |
-| 測試 | 只有 Flutter 預設的 counter demo 測試，跟理財功能無關 |
+| Git | ✅ 已完成第一次 commit（骨架階段） |
+| 測試 | ✅ 13 個測試全過：6 張表 Repository 各有單元測試（含 `update()`/`delete()`）+ 1 個 widget test 打通「新增 → 清單顯示 → 編輯 → 刪除」全流程 |
 
 ---
 
@@ -86,44 +91,72 @@
 1. `docs/DESIGN_REFERENCE.md` 被 CLAUDE.md 連結引用，但檔案不存在 —— 之後要嘛補這份文件，要嘛把 CLAUDE.md 的連結拿掉。
 2. ~~Android `applicationId` 還是預設的 `com.example.money_management_app`~~ → 已改成 `com.cathyhsu.moneyapp`（`android/app/build.gradle.kts` 的 `namespace` 與 `applicationId`，以及 `MainActivity.kt` 所在的套件資料夾都已同步更新）。
 3. Release build 目前用 debug 金鑰簽章，開發階段正常，上架前才需要處理。
-4. `sqlite3_flutter_libs` 版本標記 `+eol`，建議寫 Drift schema 前先確認版本狀況。
-5. 目前 0 個 git commit，所有東西都是 untracked —— 建議盡快把目前的骨架做第一次 commit，之後每個階段都有版本歷史可以回溯。
+4. `sqlite3_flutter_libs` 版本標記 `+eol`，實測 Drift schema 已可正常讀寫，暫不影響開發；上架前建議再確認一次是否有替代套件。
+5. ~~目前 0 個 git commit~~ → 已完成骨架階段的第一次 commit，之後每個 Step 完成後建議都各自 commit 一次。
+6. ~~Category / Tag / TransactionTag / Budget 四張表目前只有 Drift schema，還沒有對應的 Repository~~ → 已補齊（見下方 Step 2b）。其中 `CategoryRepository` 已經在交易表單裡實際被使用並驗證過；`TagRepository`、`BudgetRepository`、`TransactionTagRepository` 還沒有畫面在用，實際好不好用要等後續做標籤/預算功能時才會知道。
+7. 目前只有一個帳戶「現金」，轉帳功能（選「到帳戶」）雖然程式邏輯已經寫好且有單元測試覆蓋，但還沒有機會用兩個真實帳戶在畫面上手動測過 —— 等 Step 6 做多帳戶管理時一併驗證。
 
 ---
 
-## 四、接下來的步驟規劃（建議順序）
+## 四、接下來的步驟規劃（實際執行順序，含調整）
 
-**Step 0：小整理（選擇性，建議先做）**
-- 把目前骨架做第一次 git commit，當作之後所有開發的基準點
-- ~~視需要調整 `applicationId`~~ ✅ 已完成，改為 `com.cathyhsu.moneyapp`
+> 原始規劃是 Step 1→2→3→4→5→6 依序做，六張表的 Repository 一次寫完。實際執行時考量到「技術棧還沒驗證前寫的 Repository 很可能要改」，改成：Step 1（全量 schema）→ Step 2a（只做 Account/Transaction 兩個 Repository）→ Step 3a（對應的 Riverpod 串接）→ **Step 4 提前**（打通垂直切片、實機驗證）→ 驗證通過後才回頭做 Step 2b（補齊剩下四張表的 Repository）。下面依「已完成/待辦」呈現目前狀態。
 
-**Step 1：把 `docs/DATA_MODEL.md` 的設計翻譯成 Drift 資料表定義**
-- 在 `lib/data/local/` 建立 Account、Category、Tag、Transaction、TransactionTag、Budget 共 6 張表的 Drift Table 定義，以及一個整合用的 `AppDatabase`（`@DriftDatabase` 標註）
-- 執行 `dart run build_runner build`，讓 drift_dev 產生對應的 `.g.dart` 程式碼
-- 驗證方式：`build_runner` 跑完沒有錯誤訊息，且產生出 `*.g.dart` 檔案
+**Step 0：小整理** ✅ 已完成
+- 骨架第一次 git commit
+- `applicationId` 改為 `com.cathyhsu.moneyapp`
 
-**Step 2：建立 Repository 層**
-- 在 `lib/data/repositories/` 幫每張表寫一個對應的 Repository（例如 `AccountRepository`），封裝新增/查詢/修改/刪除，UI 之後只跟這層溝通
+**Step 1：Drift 資料表定義** ✅ 已完成
+- `lib/data/local/tables.dart`：Accounts、Categories、Tags、Transactions、TransactionTags、Budgets 六張表 + enum（AccountType/CategoryType/TransactionType）
+- `lib/data/local/database.dart`：`AppDatabase`（`@DriftDatabase`），透過 `path_provider` 把 SQLite 檔案存在 App 專屬資料夾
+- 已跑過 `dart run build_runner build`，成功產生 `database.g.dart`
 
-**Step 3：串接 Riverpod**
-- 建立資料庫 provider、各 Repository provider
-- `lib/main.dart` 加上 `ProviderScope` 包住整個 App（目前還是空的 counter demo，這一步之後會開始把它換掉）
+**Step 2a：Repository 層（先做兩張表）** ✅ 已完成
+- `lib/data/repositories/account_repository.dart`：`watchAll()`（即時監聽帳戶清單）、`add()`（新增帳戶）
+- `lib/data/repositories/transaction_repository.dart`：`watchAll()`（依日期新到舊排序）、`add()`（新增交易，金額以分為單位存）
 
-**Step 4：打通第一個「垂直切片」功能，驗證整條技術棧**
-- 做「新增一筆交易」的最小畫面：使用者輸入金額 → Riverpod provider → Repository → Drift 寫入資料庫 → 畫面即時顯示出來
-- 這一步的重點不是做出漂亮 UI，而是確認 UI → 狀態管理 → 資料庫 這條路線真的打通了
-- 驗證方式：在 `money_app_test` 模擬器上實際操作，新增一筆交易後重開 App，資料還在，代表資料庫真的有寫入成功
+**Step 3a：Riverpod 串接** ✅ 已完成
+- `lib/data/providers.dart`：`appDatabaseProvider`、`accountRepositoryProvider`、`transactionRepositoryProvider`
+- `lib/main.dart` 用 `ProviderScope` 包住 App，首頁換成 `AddTransactionScreen`
 
-**Step 5：補上第一批測試**
-- 針對 Repository / Database 層寫單元測試（放在 `test/`），之後每次加新功能都能比較放心不會弄壞舊功能
+**Step 4：垂直切片驗證（提前執行）** ✅ 已完成並實機驗證
+- `lib/features/transaction/add_transaction_screen.dart`：選帳戶（沒有帳戶時可一鍵新增「現金」）→ 輸入金額 → 送出 → 清單即時顯示新交易
+- 驗證方式：在 `money_app_test` 模擬器實際操作 → 新增「現金」帳戶 → 記一筆 123 元 → `adb shell am force-stop` 完全關閉 App → 重新啟動 → 帳戶與交易紀錄都還在，確認資料真的寫進 SQLite 硬碟檔案，不是只留在記憶體
 
-**Step 6：依照 PRD 的 MVP 7 大功能逐一往下擴展**
-- 交易 CRUD → 分類/標籤管理 → 多帳戶 → 月曆檢視 → 月度預算 → 基礎報表（圓餅圖+趨勢線）→ 密碼鎖/生物辨識 → 深色模式
+**Step 2b：補齊剩下四張表的 Repository** ✅ 已完成
+- 照著 `AccountRepository` / `TransactionRepository` 已驗證過的模板（`watchAll()` 即時查詢 + `add()` 新增），補上：
+  - `lib/data/repositories/category_repository.dart`
+  - `lib/data/repositories/tag_repository.dart`
+  - `lib/data/repositories/budget_repository.dart`
+  - `lib/data/repositories/transaction_tag_repository.dart`（交易與標籤的多對多關聯表，`add()` 用 `insertOrIgnore` 避免重複關聯報錯）
+- `lib/data/providers.dart` 同步補上 `categoryRepositoryProvider`、`tagRepositoryProvider`、`budgetRepositoryProvider`、`transactionTagRepositoryProvider`
+- 這四個 Repository 目前**還沒有畫面在用**，正確性會在 Step 6 實際做分類/標籤/預算功能時才會被驗證到
+
+**Step 5：補上第一批測試** ✅ 已完成
+- 解法：把 `AppDatabase` 的建構子改成可以注入測試用的連線（`AppDatabase([QueryExecutor? executor])`），測試時傳入 `NativeDatabase.memory()`（記憶體資料庫），完全不用碰 `path_provider` 平台通道，也實測確認這台機器可以直接跑，不需要額外裝 SQLite 原生函式庫
+- `test/data/repositories/` 下 6 個檔案，對應六張表各自的 Repository 單元測試（`account_repository_test.dart`、`transaction_repository_test.dart`、`category_repository_test.dart`、`tag_repository_test.dart`、`budget_repository_test.dart`、`transaction_tag_repository_test.dart`）
+- `test/widget_test.dart` 改寫成真正的 widget test：用 Riverpod 的 `ProviderScope(overrides: [...])` 把 `appDatabaseProvider` 換成記憶體資料庫，完整跑一次「新增帳戶 → 輸入金額 → 送出 → 畫面顯示」的流程
+- 小插曲：widget test 一開始因為 Drift 的 stream 訂閱在畫面 dispose 時會排一個 0 秒的 Timer，跟 flutter_test 嚴格的「測試結束時不能有 pending timer」檢查衝突而失敗；修法是測試結尾先手動卸載畫面、再 `pump` 一次讓那個 Timer 有機會被處理掉
+- 驗證方式：`flutter test` 全部 10 個測試通過
+
+**Step 6：依照 PRD 的 MVP 7 大功能逐一往下擴展**（進行中，逐項打勾）
+
+**Step 6-1：交易 CRUD 正式版** ✅ 已完成並實機驗證
+- 把原本「技術棧驗證」用的 `add_transaction_screen.dart` 整個換掉，改成兩個正式畫面：
+  - `transaction_list_screen.dart`：交易清單，依日期新到舊排序，顯示帳戶/分類/日期/金額（收入綠色、支出紅色、轉帳灰色），空清單有提示文字，右下角 FAB 新增
+  - `transaction_form_screen.dart`：新增/編輯共用一個畫面。用 `SegmentedButton` 切換支出/收入/轉帳；選帳戶（沒帳戶時可一鍵新增「現金」）；轉帳時改選「到帳戶」；非轉帳時可選分類、也可在表單內直接打字快速新增分類；金額、日期（`showDatePicker`）、備註；編輯模式多一個刪除鈕（有確認對話框）
+- `TransactionRepository` 補上 `update()`（完整覆寫欄位，包含把 `categoryId`/`toAccountId` 清成 null 的情境）跟 `delete()`
+- 修了一個小地雷：Drift 的 stream 在 dispose 時排的 0 秒 Timer，跟 flutter_test 的 pending-timer 檢查衝突，解法跟 Step 5 同一招（先卸載畫面、再 pump 一次）
+- 驗證方式：`test/widget_test.dart` 走完整流程（新增 → 清單顯示 → 點進去編輯改金額+加分類 → 儲存後清單正確顯示 → 刪除 → 回到空清單）；另外在 `money_app_test` 模擬器上手動操作同一流程一次，包含用「快速新增分類」建立「food」分類並在清單上正確顯示 `food · 日期` 的 subtitle
+
+**Step 6-2 之後（分類/標籤管理畫面 → 多帳戶管理 → 月曆檢視 → 月度預算 → 基礎報表 → 密碼鎖/生物辨識 → 深色模式）** ⬜ 待辦
 
 ---
 
 ## 驗證方式總結
 
-- Step 1 完成後：跑 `dart run build_runner build`，確認無錯誤且產生 `.g.dart` 檔案
-- Step 4 完成後：在 `money_app_test` 模擬器上手動新增一筆交易、關閉 App 再重開，確認資料有持久化保存
-- 每個 Step 完成後都跑一次 `flutter analyze`，確保沒有新增的程式碼品質問題
+- Step 1 完成後：跑 `dart run build_runner build`，確認無錯誤且產生 `.g.dart` 檔案 —— ✅ 已通過
+- Step 4 完成後：在 `money_app_test` 模擬器上手動新增一筆交易、強制關閉 App 再重開，確認資料有持久化保存 —— ✅ 已通過
+- Step 5 完成後：跑 `flutter test`，確認全部測試通過 —— ✅ 通過
+- Step 6-1 完成後：`flutter test` 全部通過 + 在 `money_app_test` 模擬器上手動走完整個新增/編輯（含快速新增分類）/刪除流程 —— ✅ 13/13 測試通過，實機操作也正常
+- 每個 Step 完成後都跑一次 `flutter analyze`，確保沒有新增的程式碼品質問題 —— ✅ 目前無警告
