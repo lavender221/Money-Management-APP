@@ -25,4 +25,22 @@ void main() {
     expect(tags.single.name, '旅遊');
     expect(tags.single.color, '#00FF00');
   });
+
+  test('update() renames a tag', () async {
+    final tag = await repo.add(name: '旅遊');
+
+    await repo.update(id: tag.id, name: '出差');
+
+    final tags = await repo.watchAll().first;
+    expect(tags.single.name, '出差');
+  });
+
+  test('delete() removes the tag', () async {
+    final tag = await repo.add(name: '旅遊');
+
+    await repo.delete(tag.id);
+
+    final tags = await repo.watchAll().first;
+    expect(tags, isEmpty);
+  });
 }

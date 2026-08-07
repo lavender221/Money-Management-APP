@@ -50,3 +50,7 @@ final categoryListProvider = StreamProvider<List<Category>>((ref) {
 final transactionListProvider = StreamProvider<List<TransactionEntry>>((ref) {
   return ref.watch(transactionRepositoryProvider).watchAll();
 });
+
+final tagListProvider = StreamProvider<List<Tag>>((ref) {
+  return ref.watch(tagRepositoryProvider).watchAll();
+});

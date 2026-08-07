@@ -17,4 +17,14 @@ class TagRepository {
         );
     return (_db.select(_db.tags)..where((t) => t.id.equals(id))).getSingle();
   }
+
+  Future<void> update({required int id, required String name, String? color}) {
+    return (_db.update(_db.tags)..where((t) => t.id.equals(id))).write(
+      TagsCompanion(name: Value(name), color: Value(color)),
+    );
+  }
+
+  Future<void> delete(int id) {
+    return (_db.delete(_db.tags)..where((t) => t.id.equals(id))).go();
+  }
 }

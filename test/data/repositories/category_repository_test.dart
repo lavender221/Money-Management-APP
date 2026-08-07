@@ -40,4 +40,29 @@ void main() {
 
     expect(child.parentId, parent.id);
   });
+
+  test('update() renames a category and can clear its parent', () async {
+    final parent = await repo.add(name: '飲食', type: CategoryType.expense);
+    final child = await repo.add(
+      name: '早餐',
+      type: CategoryType.expense,
+      parentId: parent.id,
+    );
+
+    await repo.update(id: child.id, name: '午餐', parentId: null);
+
+    final categories = await repo.watchAll().first;
+    final updated = categories.firstWhere((c) => c.id == child.id);
+    expect(updated.name, '午餐');
+    expect(updated.parentId, isNull);
+  });
+
+  test('delete() removes the category', () async {
+    final category = await repo.add(name: '飲食', type: CategoryType.expense);
+
+    await repo.delete(category.id);
+
+    final categories = await repo.watchAll().first;
+    expect(categories, isEmpty);
+  });
 }

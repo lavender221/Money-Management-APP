@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money_format.dart';
+import '../../core/theme.dart';
 import '../../data/local/database.dart';
 import '../../data/local/tables.dart';
 import '../../data/providers.dart';
@@ -157,6 +158,29 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     setState(() => _categoryId = created.id);
   }
 
+  /// 借用「金額」等欄位共用的無邊框樣式，讓它們融入列表列的排版，而不是
+  /// 各自一個獨立的方框輸入框。
+  Widget _accountDropdown({
+    required int? value,
+    required List<Account> items,
+    required ValueChanged<int?> onChanged,
+  }) {
+    return DropdownButtonFormField<int>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        border: InputBorder.none,
+        isDense: true,
+        contentPadding: EdgeInsets.zero,
+      ),
+      items: [
+        for (final account in items)
+          DropdownMenuItem(value: account.id, child: Text(account.name)),
+      ],
+      onChanged: onChanged,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final accountsAsync = ref.watch(accountListProvider);
@@ -177,72 +201,92 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          SegmentedButton<TransactionType>(
-            segments: const [
-              ButtonSegment(value: TransactionType.expense, label: Text('支出')),
-              ButtonSegment(value: TransactionType.income, label: Text('收入')),
-              ButtonSegment(value: TransactionType.transfer, label: Text('轉帳')),
-            ],
-            selected: {_type},
-            onSelectionChanged: (selection) => setState(() {
-              _type = selection.first;
-              _categoryId = null;
-            }),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<TransactionType>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: TransactionType.expense, label: Text('支出')),
+                ButtonSegment(value: TransactionType.income, label: Text('收入')),
+                ButtonSegment(value: TransactionType.transfer, label: Text('轉帳')),
+              ],
+              selected: {_type},
+              onSelectionChanged: (selection) => setState(() {
+                _type = selection.first;
+                _categoryId = null;
+              }),
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          _FormRow(
+            label: '日期',
+            child: InkWell(
+              onTap: _pickDate,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _formatDateRow(_date),
+                      style: const TextStyle(fontSize: 15, color: ClaudeColors.ink),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.calendar_today,
+                    size: 18,
+                    color: ClaudeColors.mutedIcon,
+                  ),
+                ],
+              ),
+            ),
+          ),
           accountsAsync.when(
             data: (accounts) {
               if (accounts.isEmpty) {
-                return ElevatedButton(
-                  onPressed: _addDefaultAccount,
-                  child: const Text('新增預設帳戶「現金」'),
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: ElevatedButton(
+                    onPressed: _addDefaultAccount,
+                    child: const Text('新增預設帳戶「現金」'),
+                  ),
                 );
               }
               if (_accountId == null || !accounts.any((a) => a.id == _accountId)) {
                 _accountId = accounts.first.id;
               }
-              return DropdownButtonFormField<int>(
-                initialValue: _accountId,
-                decoration: InputDecoration(
-                  labelText: _type == TransactionType.transfer ? '從帳戶' : '帳戶',
+              final fromRow = _FormRow(
+                label: _type == TransactionType.transfer ? '由' : '帳戶',
+                child: _accountDropdown(
+                  value: _accountId,
+                  items: accounts,
+                  onChanged: (value) => setState(() => _accountId = value),
                 ),
-                items: [
-                  for (final account in accounts)
-                    DropdownMenuItem(value: account.id, child: Text(account.name)),
+              );
+              if (_type != TransactionType.transfer) return fromRow;
+
+              final options = accounts.where((a) => a.id != _accountId).toList();
+              final toValue =
+                  options.any((a) => a.id == _toAccountId) ? _toAccountId : null;
+              return Column(
+                children: [
+                  fromRow,
+                  _FormRow(
+                    label: '至',
+                    child: _accountDropdown(
+                      value: toValue,
+                      items: options,
+                      onChanged: (value) => setState(() => _toAccountId = value),
+                    ),
+                  ),
                 ],
-                onChanged: (value) => setState(() => _accountId = value),
               );
             },
-            loading: () => const CircularProgressIndicator(),
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
             error: (error, stackTrace) => Text('帳戶讀取失敗：$error'),
           ),
-          if (_type == TransactionType.transfer) ...[
-            const SizedBox(height: 12),
-            accountsAsync.when(
-              data: (accounts) {
-                final options =
-                    accounts.where((a) => a.id != _accountId).toList();
-                final value =
-                    options.any((a) => a.id == _toAccountId) ? _toAccountId : null;
-                return DropdownButtonFormField<int>(
-                  initialValue: value,
-                  decoration: const InputDecoration(labelText: '到帳戶'),
-                  items: [
-                    for (final account in options)
-                      DropdownMenuItem(
-                        value: account.id,
-                        child: Text(account.name),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() => _toAccountId = value),
-                );
-              },
-              loading: () => const SizedBox.shrink(),
-              error: (error, stackTrace) => Text('帳戶讀取失敗：$error'),
-            ),
-          ],
-          if (_type != TransactionType.transfer) ...[
-            const SizedBox(height: 12),
+          if (_type != TransactionType.transfer)
             categoriesAsync.when(
               data: (categories) {
                 final categoryType = _type == TransactionType.income
@@ -253,65 +297,96 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                 final value =
                     filtered.any((c) => c.id == _categoryId) ? _categoryId : null;
                 return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DropdownButtonFormField<int?>(
-                      initialValue: value,
-                      decoration: const InputDecoration(labelText: '分類（可不選）'),
-                      items: [
-                        const DropdownMenuItem(value: null, child: Text('不選分類')),
-                        for (final category in filtered)
-                          DropdownMenuItem(
-                            value: category.id,
-                            child: Text(category.name),
-                          ),
-                      ],
-                      onChanged: (value) => setState(() => _categoryId = value),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12, bottom: 8),
+                      child: Text(
+                        '分類',
+                        style: TextStyle(fontSize: 14, color: ClaudeColors.mutedIcon),
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 12,
                       children: [
-                        Expanded(
-                          child: TextField(
-                            key: const Key('newCategoryField'),
-                            controller: _newCategoryController,
-                            decoration: const InputDecoration(labelText: '快速新增分類'),
+                        _CategoryIconItem(
+                          label: '不選',
+                          icon: Icons.block,
+                          color: ClaudeColors.mutedIcon,
+                          selected: value == null,
+                          onTap: () => setState(() => _categoryId = null),
+                        ),
+                        for (final category in filtered)
+                          _CategoryIconItem(
+                            label: category.name,
+                            icon: _categoryIcon(category.name),
+                            color: _categoryColor(category.id),
+                            selected: value == category.id,
+                            onTap: () => setState(() => _categoryId = category.id),
                           ),
-                        ),
-                        IconButton(
-                          onPressed: () => _addCategory(categoryType),
-                          icon: const Icon(Icons.add),
-                          tooltip: '新增分類',
-                        ),
                       ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              key: const Key('newCategoryField'),
+                              controller: _newCategoryController,
+                              decoration: const InputDecoration(labelText: '快速新增分類'),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => _addCategory(categoryType),
+                            icon: const Icon(Icons.add),
+                            tooltip: '新增分類',
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 );
               },
-              loading: () => const CircularProgressIndicator(),
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
               error: (error, stackTrace) => Text('分類讀取失敗：$error'),
             ),
-          ],
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('amountField'),
-            controller: _amountController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: '金額（元）'),
+          _FormRow(
+            label: '金額',
+            child: TextField(
+              key: const Key('amountField'),
+              controller: _amountController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: ClaudeColors.ink,
+              ),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                hintText: '0',
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('日期'),
-            subtitle: Text(_formatDate(_date)),
-            trailing: const Icon(Icons.calendar_today),
-            onTap: _pickDate,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('noteField'),
-            controller: _noteController,
-            decoration: const InputDecoration(labelText: '備註（可不填）'),
+          _FormRow(
+            label: '備註',
+            child: TextField(
+              key: const Key('noteField'),
+              controller: _noteController,
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                hintText: '可不填',
+              ),
+            ),
           ),
           const SizedBox(height: 24),
           ElevatedButton(
@@ -324,6 +399,160 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   }
 }
 
-String _formatDate(DateTime date) {
-  return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+const _weekdayLabels = ['一', '二', '三', '四', '五', '六', '日'];
+
+String _formatDateRow(DateTime date) {
+  final weekday = _weekdayLabels[date.weekday - 1];
+  return '${date.year}/${date.month}/${date.day}（週$weekday）';
+}
+
+/// 表單列的共用排版：左邊固定寬度的欄位名稱，右邊是欄位內容，底部一條細線
+/// 取代原本每個欄位各自的方框，模仿參考圖片中一列一列的簡潔清單樣式。
+class _FormRow extends StatelessWidget {
+  const _FormRow({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: ClaudeColors.mutedIcon.withValues(alpha: 0.15)),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 64,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 14, color: ClaudeColors.mutedIcon),
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+/// 分類目前只有名稱，沒有專屬圖示欄位，這裡用關鍵字對應一個大致相符的
+/// 圖示（對應不到的分類就用預設的標籤圖示），不是使用者可自訂圖示。
+IconData _categoryIcon(String name) {
+  const keywordIcons = <String, IconData>{
+    '飲食': Icons.restaurant,
+    '餐飲': Icons.restaurant,
+    '食物': Icons.restaurant,
+    '早餐': Icons.restaurant,
+    '交通': Icons.directions_car,
+    '油': Icons.local_gas_station,
+    '停車': Icons.local_parking,
+    '購物': Icons.shopping_bag,
+    '衣': Icons.checkroom,
+    '娛樂': Icons.sports_esports,
+    '電影': Icons.movie,
+    '醫療': Icons.local_hospital,
+    '藥': Icons.medication,
+    '生活': Icons.home,
+    '居家': Icons.home,
+    '房': Icons.home,
+    '水電': Icons.bolt,
+    '通訊': Icons.phone_iphone,
+    '網路': Icons.wifi,
+    '教育': Icons.school,
+    '學': Icons.school,
+    '旅遊': Icons.flight,
+    '保險': Icons.shield,
+    '投資': Icons.trending_up,
+    '薪資': Icons.payments,
+    '獎金': Icons.card_giftcard,
+    '兼職': Icons.work_outline,
+    '工作': Icons.work_outline,
+    '寵物': Icons.pets,
+    '運動': Icons.fitness_center,
+    '禮物': Icons.redeem,
+    '捐': Icons.volunteer_activism,
+  };
+  for (final entry in keywordIcons.entries) {
+    if (name.contains(entry.key)) return entry.value;
+  }
+  return Icons.label_outline;
+}
+
+/// 分類也沒有專屬顏色欄位，用分類 id 固定對應一個色票，讓同一個分類每次
+/// 顯示的顏色都一樣，而且視覺上跟參考圖片一樣每個分類顏色都不同。
+const _categoryColorPalette = <Color>[
+  ClaudeColors.accent,
+  ClaudeColors.income,
+  Color(0xFF6E8AA6),
+  ClaudeColors.expense,
+  Color(0xFFA687B0),
+  Color(0xFFC9A24B),
+  Color(0xFF5FA8A0),
+  Color(0xFF9C8AD9),
+];
+
+Color _categoryColor(int id) =>
+    _categoryColorPalette[id % _categoryColorPalette.length];
+
+/// 分類格子：彩色圓形圖示 + 底下標籤文字，模仿參考圖片的分類選取排版；
+/// 選取中的分類圓圈會多一圈深色外框。
+class _CategoryIconItem extends StatelessWidget {
+  const _CategoryIconItem({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: 64,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color,
+                border: selected
+                    ? Border.all(color: ClaudeColors.ink, width: 2)
+                    : null,
+              ),
+              child: Icon(icon, color: Colors.white, size: 24),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                color: selected ? ClaudeColors.ink : ClaudeColors.mutedIcon,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

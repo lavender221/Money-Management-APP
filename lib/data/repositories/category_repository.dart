@@ -31,4 +31,25 @@ class CategoryRepository {
     return (_db.select(_db.categories)..where((c) => c.id.equals(id)))
         .getSingle();
   }
+
+  Future<void> update({
+    required int id,
+    required String name,
+    int? parentId,
+    String? icon,
+    String? color,
+  }) {
+    return (_db.update(_db.categories)..where((c) => c.id.equals(id))).write(
+      CategoriesCompanion(
+        name: Value(name),
+        parentId: Value(parentId),
+        icon: Value(icon),
+        color: Value(color),
+      ),
+    );
+  }
+
+  Future<void> delete(int id) {
+    return (_db.delete(_db.categories)..where((c) => c.id.equals(id))).go();
+  }
 }
