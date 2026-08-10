@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shared_widgets/coming_soon_screen.dart';
 import '../../shared_widgets/home_bottom_bar.dart';
+import '../account/account_screen.dart';
 import '../calendar_view/calendar_screen.dart';
 import '../transaction/transaction_form_screen.dart';
 
@@ -25,10 +26,7 @@ class _HomeShellState extends State<HomeShell> {
         index: _currentIndex,
         children: const [
           CalendarScreen(),
-          ComingSoonScreen(
-            title: '帳戶',
-            icon: Icons.account_balance_wallet_outlined,
-          ),
+          AccountScreen(),
           ComingSoonScreen(title: '趨勢報表', icon: Icons.show_chart),
           ComingSoonScreen(title: '長條圖報表', icon: Icons.bar_chart_outlined),
         ],

@@ -9,7 +9,8 @@ void main() {
   late CategoryRepository repo;
 
   setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
+    // 這裡測的是分類 CRUD 本身，不用一開始就有預設分類干擾筆數斷言。
+    db = AppDatabase(NativeDatabase.memory(), false);
     repo = CategoryRepository(db);
   });
 

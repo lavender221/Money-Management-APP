@@ -26,4 +26,29 @@ void main() {
     expect(accounts.single.name, '現金');
     expect(accounts.single.type, AccountType.cash);
   });
+
+  test('update() renames an account and changes its initial balance', () async {
+    final account = await repo.add(
+      name: '現金',
+      type: AccountType.cash,
+      initialBalance: 1000,
+    );
+
+    await repo.update(id: account.id, name: '錢包', initialBalance: 2000);
+
+    final accounts = await repo.watchAll().first;
+    expect(accounts.single.name, '錢包');
+    expect(accounts.single.initialBalance, 2000);
+    // 類型不能改。
+    expect(accounts.single.type, AccountType.cash);
+  });
+
+  test('archive() removes the account from watchAll()', () async {
+    final account = await repo.add(name: '現金', type: AccountType.cash);
+
+    await repo.archive(account.id);
+
+    final accounts = await repo.watchAll().first;
+    expect(accounts, isEmpty);
+  });
 }

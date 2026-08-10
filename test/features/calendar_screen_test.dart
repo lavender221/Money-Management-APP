@@ -38,8 +38,23 @@ void main() {
       await tester.tap(find.text('新增預設帳戶「現金」'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(const Key('amountField')), '123');
-      await tester.tap(find.widgetWithText(ElevatedButton, '新增交易'));
+      // 預設分類一橫列擺 5 個，測試視窗比手機螢幕矮很多，「金額」欄位跟
+      // 「新增交易」按鈕會被推到可視範圍外；ensureVisible 得先找到元件
+      // 才能捲動過去，所以這裡的 finder 要關掉預設的 skipOffstage，不然
+      // 「元件還沒捲進畫面」跟「元件根本找不到」會被當成同一種情況。
+      final amountField = find.byKey(
+        const Key('amountField'),
+        skipOffstage: false,
+      );
+      await tester.ensureVisible(amountField);
+      await tester.enterText(amountField, '123');
+      final submitButton = find.widgetWithText(
+        ElevatedButton,
+        '新增交易',
+        skipOffstage: false,
+      );
+      await tester.ensureVisible(submitButton);
+      await tester.tap(submitButton);
       await tester.pumpAndSettle();
 
       // 因為表單預設日期就是今天，回到月曆後下方明細應該直接看得到這筆交易。
@@ -49,8 +64,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('編輯交易'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('amountField')), '456');
-      await tester.tap(find.text('儲存'));
+      await tester.ensureVisible(amountField);
+      await tester.enterText(amountField, '456');
+      final saveButton = find.text('儲存', skipOffstage: false);
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(find.textContaining('456 元'), findsOneWidget);

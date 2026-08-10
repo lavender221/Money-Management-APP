@@ -16,7 +16,8 @@ Future<void> _settleDatabaseTimers(WidgetTester tester) async {
 
 void main() {
   testWidgets('add, edit, then delete a category', (tester) async {
-    final db = AppDatabase(NativeDatabase.memory());
+    // 這裡測的是空清單→新增→編輯→刪除回到空清單，不用預設分類干擾。
+    final db = AppDatabase(NativeDatabase.memory(), false);
     addTearDown(db.close);
 
     await tester.pumpWidget(
